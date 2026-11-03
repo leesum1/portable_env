@@ -55,7 +55,12 @@ assert not non_executable, f'non-executable installed files: {non_executable}'" 
            (( $+functions[_omz_source] )) || { print -u2 "oh-my-zsh did not load"; exit 1 }; \
            (( $+functions[zshz] )) || { print -u2 "the z plugin did not load"; exit 1 }; \
            (( $+functions[_zsh_autosuggest_start] )) || { print -u2 "zsh-autosuggestions did not load"; exit 1 }; \
-           (( $+functions[_zsh_highlight] )) || { print -u2 "zsh-syntax-highlighting did not load"; exit 1 }'; \
+           (( $+functions[_zsh_highlight] )) || { print -u2 "zsh-syntax-highlighting did not load"; exit 1 }; \
+           [[ "${ZSH_THEME}" == "minimal" ]] || { print -u2 "expected the minimal theme, got ${ZSH_THEME}"; exit 1 }; \
+           [[ -f "${ZSH}/themes/minimal.zsh-theme" ]] || { print -u2 "the minimal theme file is missing"; exit 1 }; \
+           [[ "${PROMPT}" == *"»"* ]] || { print -u2 "the minimal prompt was not applied: ${PROMPT}"; exit 1 }; \
+           [[ "${PROMPT}" == *"%/"* ]] || { print -u2 "the prompt does not show the absolute path: ${PROMPT}"; exit 1 }; \
+           (( $+functions[y] )) || { print -u2 "the y yazi wrapper is not defined"; exit 1 }'; \
        fi
 
 # Setup proper shell initialization for interactive use

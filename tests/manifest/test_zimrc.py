@@ -1,4 +1,9 @@
+import os
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 
 def test_oh_my_zsh_config_declares_plugins():
@@ -40,3 +45,81 @@ def test_zshrc_uses_utf8_locale_with_fallback_for_minimal_containers():
     assert "export LANG=C.UTF-8" in zshrc
     assert "export LC_ALL=C.UTF-8" in zshrc
     assert 'RED_ENV_VERIFY_INTERACTIVE' in zshrc
+
+
+def test_zshrc_uses_the_minimal_theme():
+    zshrc = Path("assets/configs/zsh/zshrc").read_text(encoding="utf-8")
+
+    # minimal 是 oh-my-zsh 自带主题，不需要额外字体，提示符只保留目录和 git 状态
+    assert 'ZSH_THEME="minimal"' in zshrc
+    assert 'ZSH_THEME="robbyrussell"' not in zshrc
+
+
+def test_zshrc_prompt_shows_the_absolute_path():
+    zshrc = Path("assets/configs/zsh/zshrc").read_text(encoding="utf-8")
+
+    # minimal 主题默认用 %2~ 只显示末尾目录，repo 覆盖成 %/ 以显示完整路径
+    assert "PROMPT='%/ $(vcs_status)» '" in zshrc
+    assert "PROMPT='%/ » '" in zshrc
+    assert "PROMPT='%2~" not in zshrc
+
+
+def test_standalone_oh_my_zsh_config_matches_the_theme():
+    config = Path("assets/configs/zsh/oh-my-zsh-config").read_text(encoding="utf-8")
+
+    assert 'ZSH_THEME="minimal"' in config
+    assert 'ZSH_THEME="robbyrussell"' not in config
+
+
+def _yazi_block() -> str:
+    """Return the `y` wrapper definition exactly as the shipped zshrc has it."""
+    lines = Path("assets/configs/zsh/zshrc").read_text(encoding="utf-8").splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("if command -v yazi"))
+    end = next(i for i in range(start + 1, len(lines)) if lines[i] == "fi")
+    return "\n".join(lines[start : end + 1])
+
+
+def test_zshrc_defines_a_yazi_wrapper_that_reuses_the_cwd_file():
+    zshrc = Path("assets/configs/zsh/zshrc").read_text(encoding="utf-8")
+
+    assert "function y()" in zshrc
+    # yazi 退出时把最后所在目录写进 --cwd-file，函数据此 cd
+    assert '--cwd-file="$cwd_file"' in zshrc
+    assert 'builtin cd -- "$cwd"' in zshrc
+    # 临时文件必须清理，否则每次 y 都会在 /tmp 留下一个文件
+    assert 'rm -f -- "$cwd_file"' in zshrc
+
+
+def test_yazi_wrapper_changes_directory_after_yazi_exits(tmp_path):
+    zsh = shutil.which("zsh")
+    if zsh is None:
+        pytest.skip("zsh is not installed")
+
+    start_dir = tmp_path / "start"
+    target_dir = tmp_path / "target"
+    start_dir.mkdir()
+    target_dir.mkdir()
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    # 26.x 的 yazi 写裸路径（旧版以 NUL 结尾），两种情况都要能 cd
+    (fake_bin / "yazi").write_text(
+        "#!/bin/sh\n"
+        'for arg in "$@"; do case "$arg" in --cwd-file=*) f="${arg#--cwd-file=}" ;; esac; done\n'
+        'if [ -n "$YAZI_STUB_TARGET" ]; then printf "%s" "$YAZI_STUB_TARGET" > "$f"; else : > "$f"; fi\n',
+        encoding="utf-8",
+    )
+    (fake_bin / "yazi").chmod(0o755)
+
+    script = f'{_yazi_block()}\ncd "{start_dir}"\ny\nprint -r -- "PWD=$(pwd)"\n'
+
+    def run_with(target: str) -> str:
+        env = dict(os.environ, PATH=f"{fake_bin}:{os.environ['PATH']}", YAZI_STUB_TARGET=target)
+        completed = subprocess.run(
+            [zsh, "-f", "-c", script], capture_output=True, text=True, env=env, check=True
+        )
+        return completed.stdout.strip().splitlines()[-1]
+
+    assert run_with(str(target_dir)) == f"PWD={target_dir}"
+    # 空的 cwd 文件表示用户没有切换目录，此时不应该动当前目录
+    assert run_with("") == f"PWD={start_dir}"
