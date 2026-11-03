@@ -14,9 +14,9 @@ python -m red_env verify --artifact dist/red_env_core_x86_64.tar.gz --arch x86_6
 
 ## Profile
 
-`core` 是大多数人需要的包：两个 shell（zsh、fish）、常用 CLI 工具，以及一套完整的 zsh 体验 —— `oh-my-zsh` 加上 `assets/configs/zsh/zshrc` 里启用的 `z`、`zsh-autosuggestions`、`zsh-syntax-highlighting` 三个插件。如果手工打的包里没有 oh-my-zsh，启动文件会打印警告，而不是静默地把主题和插件都丢掉。
+`core` 是大多数人需要的包：两个 shell（zsh、fish）、常用 CLI 工具（包含 `yazi` 文件管理器），以及一套完整的 zsh 体验 —— `oh-my-zsh` 加上 `assets/configs/zsh/zshrc` 里启用的 `z`、`zsh-autosuggestions`、`zsh-syntax-highlighting` 三个插件。如果手工打的包里没有 oh-my-zsh，启动文件会打印警告，而不是静默地把主题和插件都丢掉。
 
-`extended` 在 `core` 之上追加可选项（eza、lazygit、yazi、glow、jq、uv 等）。
+`extended` 在 `core` 之上追加可选项（eza、lazygit、glow、jq、uv 等）。
 
 ### 用另一个名字暴露插件入口
 
@@ -30,6 +30,16 @@ links = { "z.plugin.zsh" = "zsh-z.plugin.zsh" }
 ```
 
 `links` 由 `archive_tree` 策略支持；链接目标在解压结果里不存在时，构建会直接失败。
+
+### 用 `y` 打开 yazi
+
+`assets/configs/zsh/zshrc` 里定义了 `y` 函数，退出文件管理器后 shell 会停在你在 yazi 里最后访问的目录：
+
+```zsh
+y ~/work          # 在 ~/work 打开 yazi，退出后 shell 就停在那
+```
+
+`y` 把参数原样交给 `yazi`，通过 `--cwd-file` 让它记录退出时的目录，yazi 退出后再 `cd` 过去。记录文件为空表示你没有切换目录，当前目录保持不变。
 
 ## GitHub 访问
 
@@ -89,6 +99,25 @@ python -m red_env build --profile core --arch x86_64 --in-docker
 ```bash
 docker build --file docker/builder-full.Dockerfile --tag red-env-builder:full docker/
 ```
+
+### 可复现的归档文件
+
+相同输入产出的 tarball 逐字节一致。`red_env.packaging.reproducible` 写入每个成员时固定时间戳、`uid`/`gid` 归零、属主写成 `root:root`、权限归一化（目录和可执行文件 `0755`，其余 `0644`），父目录排在子项之前且整体有序，gzip 头里既不写文件名也不写时间：
+
+```bash
+python -m red_env build --profile core --arch x86_64 --in-docker
+sha256sum dist/red_env_core_x86_64.tar.gz
+python -m red_env build --profile core --arch x86_64 --in-docker
+sha256sum dist/red_env_core_x86_64.tar.gz   # 摘要相同
+```
+
+想用真实的构建时间而不是 Unix 纪元，可以设置 `SOURCE_DATE_EPOCH`；该变量在本地生效，也会被转发进构建容器：
+
+```bash
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m red_env build --profile core --arch x86_64
+```
+
+需要说明的是，这保证的是"同一工具链下、对同一棵树重复构建"的字节一致。Rust 产物仍会嵌入构建目录的绝对路径，换一个路径构建出来的二进制本身可能不同。
 
 ### Docker 网络
 

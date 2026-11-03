@@ -14,9 +14,9 @@ python -m red_env verify --artifact dist/red_env_core_x86_64.tar.gz --arch x86_6
 
 ## Profiles
 
-`core` is the bundle most users want: the shells (zsh and fish), the everyday CLI tools, and a complete zsh experience — `oh-my-zsh` plus the `z`, `zsh-autosuggestions` and `zsh-syntax-highlighting` plugins that `assets/configs/zsh/zshrc` enables. When a hand-built bundle lacks oh-my-zsh, the startup file prints a warning instead of silently dropping the theme and plugins.
+`core` is the bundle most users want: the shells (zsh and fish), the everyday CLI tools (including the `yazi` file manager), and a complete zsh experience — `oh-my-zsh` plus the `z`, `zsh-autosuggestions` and `zsh-syntax-highlighting` plugins that `assets/configs/zsh/zshrc` enables. When a hand-built bundle lacks oh-my-zsh, the startup file prints a warning instead of silently dropping the theme and plugins.
 
-`extended` adds the optional extras (eza, lazygit, yazi, glow, jq, uv, …) on top of `core`.
+`extended` adds the optional extras (eza, lazygit, glow, jq, uv, …) on top of `core`.
 
 ### Exposing a plugin under a different name
 
@@ -30,6 +30,16 @@ links = { "z.plugin.zsh" = "zsh-z.plugin.zsh" }
 ```
 
 `links` is supported by the `archive_tree` strategy and the build fails when a link target does not exist in the extracted tree.
+
+### Opening yazi with `y`
+
+`assets/configs/zsh/zshrc` defines a `y` function so that quitting the file manager leaves the shell in the last directory you visited:
+
+```zsh
+y ~/work          # open yazi in ~/work, then land there after quitting
+```
+
+`y` passes its arguments straight to `yazi`, asks it to record the final directory with `--cwd-file`, and runs `cd` on that path once yazi exits. An empty file means you never changed directories, so the shell stays where it was.
 
 ## GitHub Access
 
@@ -89,6 +99,25 @@ The image installs Rust 1.99.1, cargo-zigbuild 0.24.0, Zig 0.16.0 and Go 1.27.3,
 ```bash
 docker build --file docker/builder-full.Dockerfile --tag red-env-builder:full docker/
 ```
+
+### Reproducible archives
+
+The tarball is byte-identical for identical inputs. `red_env.packaging.reproducible` writes every member with a fixed timestamp, `uid`/`gid` 0, `root:root` ownership, normalised modes (`0755` for directories and executables, `0644` otherwise), parents before children in sorted order, and a gzip header that carries neither a name nor a timestamp:
+
+```bash
+python -m red_env build --profile core --arch x86_64 --in-docker
+sha256sum dist/red_env_core_x86_64.tar.gz
+python -m red_env build --profile core --arch x86_64 --in-docker
+sha256sum dist/red_env_core_x86_64.tar.gz   # same digest
+```
+
+Set `SOURCE_DATE_EPOCH` to stamp the members with a real build time instead of the Unix epoch; the variable is honoured locally and forwarded into the builder container:
+
+```bash
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m red_env build --profile core --arch x86_64
+```
+
+Note that this guarantees identical output for repeated builds of the same tree on the same toolchain. Rust binaries still embed the build directory, so a build under a different absolute path can differ in the compiled files themselves.
 
 ### Docker networking
 
