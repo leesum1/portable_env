@@ -9,7 +9,7 @@ from red_env.cli.app import main
 from red_env.strategies.registry import STRATEGY_REGISTRY
 
 
-def _fake_zig_build(package, downloaded_asset, bundle_root, arch, cache_dir=None):
+def _fake_zig_build(package, downloaded_asset, bundle_root, arch, cache_dir=None, work_dir=None):
     target_dir = bundle_root / package.strategy.extract.get("target_dir", "bin")
     target_dir.mkdir(parents=True, exist_ok=True)
     include = package.strategy.extract.get("include", [package.id])
@@ -22,7 +22,7 @@ def _fake_zig_build(package, downloaded_asset, bundle_root, arch, cache_dir=None
     return written
 
 
-def _fake_go_build(package, downloaded_asset, bundle_root, arch, cache_dir=None):
+def _fake_go_build(package, downloaded_asset, bundle_root, arch, cache_dir=None, work_dir=None):
     target_dir = bundle_root / package.strategy.extract.get("target_dir", "bin")
     target_dir.mkdir(parents=True, exist_ok=True)
     binary_name = package.strategy.extract.get("binary_name", package.id)
@@ -289,13 +289,13 @@ def test_build_command_extended_profile_stages_offline_oh_my_zsh_runtime(tmp_pat
         assert "bin/zellij" in manifest_payload["installed_files"]
 
 def _recording_strategies(seen: list):
-    def recording_zig_build(package, downloaded_asset, bundle_root, arch, cache_dir=None):
+    def recording_zig_build(package, downloaded_asset, bundle_root, arch, cache_dir=None, work_dir=None):
         seen.append(cache_dir)
-        return _fake_zig_build(package, downloaded_asset, bundle_root, arch, cache_dir)
+        return _fake_zig_build(package, downloaded_asset, bundle_root, arch, cache_dir, work_dir)
 
-    def recording_go_build(package, downloaded_asset, bundle_root, arch, cache_dir=None):
+    def recording_go_build(package, downloaded_asset, bundle_root, arch, cache_dir=None, work_dir=None):
         seen.append(cache_dir)
-        return _fake_go_build(package, downloaded_asset, bundle_root, arch, cache_dir)
+        return _fake_go_build(package, downloaded_asset, bundle_root, arch, cache_dir, work_dir)
 
     return recording_zig_build, recording_go_build
 

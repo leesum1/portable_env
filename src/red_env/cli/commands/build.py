@@ -97,7 +97,9 @@ def build_command(args) -> int:
         destination = downloads_dir / f"{package.id}-{args.arch}{_download_suffix(args.arch, package)}"
         downloaded_asset = download_package_asset(package, args.arch, destination, manifest_root.resolve())
         strategy_handler = STRATEGY_REGISTRY[package.strategy.type]
-        strategy_handler(package, downloaded_asset, bundle_root, args.arch, cache_dir=cache_dir)
+        strategy_handler(
+            package, downloaded_asset, bundle_root, args.arch, cache_dir=cache_dir, work_dir=layout.work_dir
+        )
 
     _stage_static_assets(manifest_root.resolve(), offline_root)
     write_bundle_metadata(

@@ -12,6 +12,7 @@ def apply_direct_binary(
     bundle_root: Path,
     arch: str,
     cache_dir: Path | None = None,
+    work_dir: Path | None = None,
 ) -> list[Path]:
     target_dir = bundle_root / package.strategy.extract.get("target_dir", "bin")
     target_dir.mkdir(parents=True, exist_ok=True)

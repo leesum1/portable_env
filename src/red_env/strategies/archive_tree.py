@@ -46,6 +46,7 @@ def apply_archive_tree(
     bundle_root: Path,
     arch: str,
     cache_dir: Path | None = None,
+    work_dir: Path | None = None,
 ) -> list[Path]:
     target_dir_value = package.strategy.extract.get("target_dir", "")
     strip_components = int(package.strategy.extract.get("strip_components", 0))

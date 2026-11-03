@@ -3,11 +3,16 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tarfile
-import tempfile
 from pathlib import Path
 
 from red_env.manifest.models import PackageSpec
-from red_env.strategies.toolchain import cargo_environment, locked_flag
+from red_env.strategies.toolchain import (
+    build_scratch,
+    c_toolchain_environment,
+    cargo_environment,
+    locked_flag,
+    rust_remap_environment,
+)
 
 _TARGET_MAP = {
     "x86_64": "x86_64-unknown-linux-musl",
@@ -92,6 +97,7 @@ def apply_zig_build(
     bundle_root: Path,
     arch: str,
     cache_dir: Path | None = None,
+    work_dir: Path | None = None,
 ) -> list[Path]:
     target_triple = _TARGET_MAP.get(arch)
     if target_triple is None:
@@ -105,8 +111,8 @@ def apply_zig_build(
     target_dir.mkdir(parents=True, exist_ok=True)
     include = extract.get("include", [package.id])
 
-    with tempfile.TemporaryDirectory(prefix="red_env_zig_build_") as tmp:
-        extract_dir = Path(tmp) / "extract"
+    with build_scratch(work_dir, package.id) as scratch:
+        extract_dir = scratch / "extract"
         extract_dir.mkdir(parents=True, exist_ok=True)
 
         with tarfile.open(downloaded_asset, "r:*") as archive:
@@ -141,6 +147,11 @@ def apply_zig_build(
         cmd.extend(extra_args)
 
         env = cargo_environment(cache_dir)
+        remaps = [(source_root.resolve(), "/red_env/src")]
+        if cache_dir is not None:
+            remaps.append((cache_dir.resolve(), "/red_env/cache"))
+        rust_remap_environment(env, remaps)
+        c_toolchain_environment(env, remaps, target_triple)
         try:
             subprocess.run(cmd, cwd=source_root, env=env, check=True, capture_output=True, text=True)
         except subprocess.CalledProcessError as exc:

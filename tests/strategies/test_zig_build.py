@@ -44,6 +44,7 @@ def _successful_run(captured: dict | None = None):
         if captured is not None:
             captured["cmd"] = args[0] if args else kwargs.get("args")
             captured["env"] = dict(kwargs.get("env", {}))
+            captured["cwd"] = kwargs.get("cwd")
         cwd = kwargs.get("cwd")
         if cwd is not None:
             target_dir = Path(cwd) / "target" / "x86_64-unknown-linux-musl" / "release"
@@ -97,6 +98,28 @@ def test_apply_zig_build_uses_persistent_cache(tmp_path: Path, monkeypatch):
     assert captured["env"]["CARGO_INCREMENTAL"] == "0"
     assert len(result) == 1
     assert result[0].exists()
+
+
+def test_apply_zig_build_remaps_build_paths_out_of_the_binary(tmp_path: Path, monkeypatch):
+    archive_path = _make_source_tarball(tmp_path / "bat.tar.gz")
+    bundle_root = tmp_path / "bundle"
+    bundle_root.mkdir()
+    cache_dir = tmp_path / "cache"
+
+    captured: dict = {}
+    monkeypatch.setattr("red_env.strategies.zig_build.subprocess.run", _successful_run(captured))
+
+    apply_zig_build(_make_package(), archive_path, bundle_root, "x86_64", cache_dir=cache_dir)
+
+    rustflags = captured["env"]["RUSTFLAGS"]
+    assert f"--remap-path-prefix={cache_dir.resolve()}=/red_env/cache" in rustflags
+    assert "--remap-path-prefix=" in rustflags
+    assert "=/red_env/src" in rustflags
+    assert str(tmp_path) not in rustflags.replace(str(cache_dir.resolve()), "")
+
+    for variable in ("CFLAGS", "CXXFLAGS", "CFLAGS_x86_64_unknown_linux_musl"):
+        assert f"-ffile-prefix-map={cache_dir.resolve()}=/red_env/cache" in captured["env"][variable]
+        assert "=/red_env/src" in captured["env"][variable]
 
 
 def test_apply_zig_build_passes_locked_when_lock_file_present(tmp_path: Path, monkeypatch):
@@ -244,3 +267,19 @@ def test_apply_zig_build_accepts_an_installed_rustup_toolchain(monkeypatch, tmp_
     apply_zig_build(_make_package({"rust_version": "1.99.1"}), archive_path, bundle_root, "x86_64")
 
     assert captured["cmd"][:4] == ["rustup", "run", "1.99.1", "cargo"]
+
+
+def test_apply_zig_build_extracts_into_a_stable_path(tmp_path: Path, monkeypatch):
+    archive_path = _make_source_tarball(tmp_path / "bat.tar.gz")
+    bundle_root = tmp_path / "bundle"
+    bundle_root.mkdir()
+    work_dir = tmp_path / "work"
+
+    captured: dict = {}
+    monkeypatch.setattr("red_env.strategies.zig_build.subprocess.run", _successful_run(captured))
+
+    apply_zig_build(_make_package(), archive_path, bundle_root, "x86_64", work_dir=work_dir)
+
+    assert Path(captured["cwd"]) == work_dir / "src" / "bat" / "extract" / "bat-0.24.0"
+    # The scratch tree is removed afterwards so a rebuild starts from clean sources.
+    assert not (work_dir / "src" / "bat").exists()

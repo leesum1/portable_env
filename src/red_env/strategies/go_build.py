@@ -3,11 +3,10 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tarfile
-import tempfile
 from pathlib import Path
 
 from red_env.manifest.models import PackageSpec
-from red_env.strategies.toolchain import go_environment, locked_flag
+from red_env.strategies.toolchain import build_scratch, go_environment, locked_flag
 
 _GOARCH_MAP = {
     "x86_64": "amd64",
@@ -28,6 +27,7 @@ def apply_go_build(
     bundle_root: Path,
     arch: str,
     cache_dir: Path | None = None,
+    work_dir: Path | None = None,
 ) -> list[Path]:
     goarch = _GOARCH_MAP.get(arch)
     if goarch is None:
@@ -42,8 +42,8 @@ def apply_go_build(
     binary_name = extract.get("binary_name", package.id)
     include = extract.get("include", [binary_name])
 
-    with tempfile.TemporaryDirectory(prefix="red_env_go_build_") as tmp:
-        extract_dir = Path(tmp) / "extract"
+    with build_scratch(work_dir, package.id) as scratch:
+        extract_dir = scratch / "extract"
         extract_dir.mkdir(parents=True, exist_ok=True)
 
         with tarfile.open(downloaded_asset, "r:*") as archive:

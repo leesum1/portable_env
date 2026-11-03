@@ -14,5 +14,6 @@ class StrategyHandler(Protocol):
         bundle_root: Path,
         arch: str,
         cache_dir: Path | None = None,
+        work_dir: Path | None = None,
     ) -> list[Path]:
         ...
