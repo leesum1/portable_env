@@ -101,6 +101,8 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
         assert "red_env_offline/bundle/bin/rg" in members
         assert "red_env_offline/bundle/bin/fd" in members
         assert "red_env_offline/bundle/bin/delta" in members
+        assert "red_env_offline/bundle/bin/yazi" in members
+        assert "red_env_offline/bundle/bin/ya" not in members
         assert "red_env_offline/bundle/zsh-bin/zsh-5.8-linux.tar.gz" in members
         assert "red_env_offline/bundle/zsh-bin/install" in members
         assert "red_env_offline/configs/zsh/zshrc" in members
@@ -137,6 +139,7 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
             "ouch",
             "rg",
             "ruff",
+            "yazi",
             "zellij",
             "zoxide",
             "zsh",
@@ -153,6 +156,7 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
             "bin/ouch",
             "bin/rg",
             "bin/ruff",
+            "bin/yazi",
             "bin/zellij",
             "bin/zoxide",
         ]
@@ -275,7 +279,7 @@ def test_build_command_extended_profile_stages_offline_oh_my_zsh_runtime(tmp_pat
         assert "red_env_offline/bundle/cache/oh-my-zsh/custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.plugin.zsh" in members
         assert "red_env_offline/bundle/bin/zellij" in members
         assert "red_env_offline/bundle/bin/yazi" in members
-        assert "red_env_offline/bundle/bin/ya" in members
+        assert "red_env_offline/bundle/bin/ya" not in members
         assert "red_env_offline/bundle/bin/fish" in members
         assert "red_env_offline/bundle/bin/eza" in members
         assert "red_env_offline/configs/zsh/.zshrc" in members
@@ -420,3 +424,34 @@ def test_build_command_does_not_recurse_inside_the_container(tmp_path: Path, mon
 
     assert exit_code == 0
     assert calls == []
+
+
+def test_build_command_produces_byte_identical_artifacts(tmp_path: Path, monkeypatch):
+    monkeypatch.setitem(STRATEGY_REGISTRY, "zig_build", _fake_zig_build)
+    monkeypatch.setitem(STRATEGY_REGISTRY, "go_build", _fake_go_build)
+    monkeypatch.setattr("red_env.cli.commands.build.download_package_asset", _generic_download)
+
+    artifacts = []
+    for index in range(2):
+        dist_root = tmp_path / f"dist{index}"
+        exit_code = main(
+            [
+                "build",
+                "--profile",
+                "core",
+                "--arch",
+                "x86_64",
+                "--manifest-root",
+                "manifests",
+                "--build-root",
+                str(tmp_path / f"build{index}"),
+                "--dist-root",
+                str(dist_root),
+            ]
+        )
+        assert exit_code == 0
+        tarball = dist_root / "red_env_core_x86_64.tar.gz"
+        artifacts.append((tarball.read_bytes(), (dist_root / "red_env_core_x86_64.tar.gz.sha256").read_text()))
+
+    assert artifacts[0][0] == artifacts[1][0]
+    assert artifacts[0][1] == artifacts[1][1]

@@ -1,6 +1,6 @@
 id = "yazi"
 description = "terminal file manager"
-profiles = ["extended"]
+profiles = ["core"]
 architectures = ["x86_64", "arm64"]
 
 [source]
@@ -11,5 +11,5 @@ repo = "sxyazi/yazi"
 type = "zig_build"
 
 [strategy.extract]
-include = ["ya", "yazi"]
+include = ["yazi"]
 target_dir = "bin"

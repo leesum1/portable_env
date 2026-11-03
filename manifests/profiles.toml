@@ -13,6 +13,7 @@ packages = [
   "font-jetbrains-maple-mono",
   "ruff",
   "navi",
+  "yazi",
   "dust",
   "ouch",
   "oh-my-zsh",
@@ -33,7 +34,6 @@ packages = [
   "lazygit",
   "upx",
   "uv",
-  "yazi",
   "yq",
 ]
 

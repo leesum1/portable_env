@@ -24,6 +24,7 @@ def test_repo_manifests_define_core_profile_with_expected_packages():
         "ouch",
         "rg",
         "ruff",
+        "yazi",
         "zellij",
         "zoxide",
         "zsh",
