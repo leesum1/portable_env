@@ -123,3 +123,13 @@ def test_yazi_wrapper_changes_directory_after_yazi_exits(tmp_path):
     assert run_with(str(target_dir)) == f"PWD={target_dir}"
     # 空的 cwd 文件表示用户没有切换目录，此时不应该动当前目录
     assert run_with("") == f"PWD={start_dir}"
+
+
+def test_zshrc_puts_the_bundled_python_ahead_of_the_system_one():
+    lines = Path("assets/configs/zsh/zshrc").read_text(encoding="utf-8").splitlines()
+    path_line = next(line for line in lines if line.startswith("export PATH="))
+
+    # uv 和 pip 需要一个解释器；bundle 自带的那份必须排在系统 python 前面，
+    # 否则离线机器上 uv 只会看到不存在的系统解释器。
+    assert "${RED_ENV_HOME}/python/bin" in path_line
+    assert path_line.index("${RED_ENV_HOME}/python/bin") < path_line.index("${PATH}")

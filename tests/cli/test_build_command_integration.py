@@ -45,6 +45,22 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
 
     def fake_download(package, arch, destination, manifest_root=None):
         destination.parent.mkdir(parents=True, exist_ok=True)
+        if package.id == "python":
+            # Mirrors python-build-standalone: a top-level directory, the real
+            # interpreter and the symlinked entry points next to it.
+            with tarfile.open(destination, "w:gz") as archive:
+                payload = b"#!/bin/sh\necho python\n"
+                info = tarfile.TarInfo("python/bin/python3.12")
+                info.size = len(payload)
+                info.mode = 0o755
+                archive.addfile(info, io.BytesIO(payload))
+                for link in ("python3", "python"):
+                    link_info = tarfile.TarInfo(f"python/bin/{link}")
+                    link_info.type = tarfile.SYMTYPE
+                    link_info.linkname = "python3.12"
+                    link_info.mode = 0o777
+                    archive.addfile(link_info)
+            return destination
         if package.strategy.type == "archive_tree":
             module_name = package.strategy.extract["target_dir"].split("/")[-1]
             entry = "zsh-z.plugin.zsh" if package.id == "oh-my-zsh-z" else f"{module_name}.plugin.zsh"
@@ -109,6 +125,11 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
         assert "red_env_offline/configs/zsh/.zshrc" in members
         assert "red_env_offline/installer/install.sh" in members
         assert "red_env_offline/bundle/bundle-manifest.json" in members
+        assert "red_env_offline/bundle/bin/uv" in members
+        assert "red_env_offline/bundle/python/bin/python3.12" in members
+        python_link = archive.getmember("red_env_offline/bundle/python/bin/python3")
+        assert python_link.issym(), "the standalone python entry points must stay symlinked"
+        assert python_link.linkname == "python3.12"
         assert "red_env_offline/bundle/cache/oh-my-zsh/custom/plugins/zsh-autosuggestions/zsh-autosuggestions.plugin.zsh" in members
         assert "red_env_offline/bundle/cache/oh-my-zsh/custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.plugin.zsh" in members
 
@@ -137,8 +158,10 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
             "oh-my-zsh-zsh-autosuggestions",
             "oh-my-zsh-zsh-syntax-highlighting",
             "ouch",
+            "python",
             "rg",
             "ruff",
+            "uv",
             "yazi",
             "zellij",
             "zoxide",
@@ -156,6 +179,7 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
             "bin/ouch",
             "bin/rg",
             "bin/ruff",
+            "bin/uv",
             "bin/yazi",
             "bin/zellij",
             "bin/zoxide",

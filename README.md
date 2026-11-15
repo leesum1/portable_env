@@ -16,7 +16,9 @@ python -m red_env verify --artifact dist/red_env_core_x86_64.tar.gz --arch x86_6
 
 `core` is the bundle most users want: the shells (zsh and fish), the everyday CLI tools (including the `yazi` file manager), and a complete zsh experience — `oh-my-zsh` plus the `z`, `zsh-autosuggestions` and `zsh-syntax-highlighting` plugins that `assets/configs/zsh/zshrc` enables. When a hand-built bundle lacks oh-my-zsh, the startup file prints a warning instead of silently dropping the theme and plugins.
 
-`extended` adds the optional extras (eza, lazygit, glow, jq, uv, …) on top of `core`.
+`core` also ships a CPython interpreter (`astral-sh/python-build-standalone`, 3.12) and `uv`, so Python work needs no system Python and no network: `assets/configs/zsh/zshrc` puts `~/.red_env/python/bin` on `PATH` ahead of the system interpreter, and `uv venv` / `uv pip` pick it up automatically.
+
+`extended` adds the optional extras (eza, lazygit, glow, jq, yq, …) on top of `core`.
 
 ### Exposing a plugin under a different name
 
@@ -40,6 +42,19 @@ y ~/work          # open yazi in ~/work, then land there after quitting
 ```
 
 `y` passes its arguments straight to `yazi`, asks it to record the final directory with `--cwd-file`, and runs `cd` on that path once yazi exits. An empty file means you never changed directories, so the shell stays where it was.
+
+### Python without a system interpreter
+
+The bundle carries its own CPython:
+
+```bash
+python3 -V                       # the bundled 3.12, ahead of any system python
+uv venv .venv                    # uv reuses the bundled interpreter
+uv pip install --python .venv/bin/python ./dist/*.whl
+uv tool run ruff check .         # `uv tool run` is the equivalent of `uvx`
+```
+
+`uv` still needs a package index for downloads — the interpreter alone does not make `uv pip install` work offline. Set `UV_PYTHON_DOWNLOADS=never` to stop uv from trying to fetch a different interpreter when the bundled one does not satisfy a version requirement.
 
 ## GitHub Access
 

@@ -16,7 +16,9 @@ python -m red_env verify --artifact dist/red_env_core_x86_64.tar.gz --arch x86_6
 
 `core` 是大多数人需要的包：两个 shell（zsh、fish）、常用 CLI 工具（包含 `yazi` 文件管理器），以及一套完整的 zsh 体验 —— `oh-my-zsh` 加上 `assets/configs/zsh/zshrc` 里启用的 `z`、`zsh-autosuggestions`、`zsh-syntax-highlighting` 三个插件。如果手工打的包里没有 oh-my-zsh，启动文件会打印警告，而不是静默地把主题和插件都丢掉。
 
-`extended` 在 `core` 之上追加可选项（eza、lazygit、glow、jq、uv 等）。
+`core` 里还带了一份 CPython（`astral-sh/python-build-standalone`，3.12）和 `uv`，所以 Python 相关的工作不需要系统 Python、也不需要联网：`assets/configs/zsh/zshrc` 把 `~/.red_env/python/bin` 排在系统解释器前面，`uv venv`、`uv pip` 会自动用上它。
+
+`extended` 在 `core` 之上追加可选项（eza、lazygit、glow、jq、yq 等）。
 
 ### 用另一个名字暴露插件入口
 
@@ -40,6 +42,20 @@ y ~/work          # 在 ~/work 打开 yazi，退出后 shell 就停在那
 ```
 
 `y` 把参数原样交给 `yazi`，通过 `--cwd-file` 让它记录退出时的目录，yazi 退出后再 `cd` 过去。记录文件为空表示你没有切换目录，当前目录保持不变。
+
+### 不装系统 Python 也能用 Python
+
+包里自带一份 CPython：
+
+```bash
+python3 -V                       # 包里的 3.12，排在系统 python 之前
+uv venv .venv                    # uv 直接用包里这份解释器
+uv pip install --python .venv/bin/python ./dist/*.whl
+uv tool run ruff check .         # `uv tool run` 就是 uvx 的等价写法
+```
+
+注意 `uv` 下载包仍然需要包索引 —— 有解释器不等于 `uv pip install` 能离线装包。如果希望 uv 永远不要尝试下载别的解释器，设置 `UV_PYTHON_DOWNLOADS=never`。
+
 
 ## GitHub 访问
 

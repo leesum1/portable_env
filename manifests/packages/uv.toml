@@ -1,6 +1,6 @@
 id = "uv"
 description = "extremely fast Python package installer and resolver"
-profiles = ["extended"]
+profiles = ["core"]
 architectures = ["x86_64", "arm64"]
 
 [source]
@@ -11,5 +11,5 @@ repo = "astral-sh/uv"
 type = "zig_build"
 
 [strategy.extract]
-include = ["uv", "uvx"]
+include = ["uv"]
 target_dir = "bin"

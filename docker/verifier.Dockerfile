@@ -49,6 +49,20 @@ missing = [relative for relative in installed_files if not (install_root / relat
 assert not missing, f'missing installed files: {missing}'; \
 non_executable = [relative for relative in installed_files if (install_root / relative).is_file() and not os.access(install_root / relative, os.X_OK)]; \
 assert not non_executable, f'non-executable installed files: {non_executable}'" \
+    && if [ -x /root/.red_env/python/bin/python3 ]; then \
+         /root/.red_env/python/bin/python3 -V \
+         && [ "$(/root/.red_env/python/bin/python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" = "3.12" ] \
+         || { echo "the bundled python is not CPython 3.12" >&2; exit 1; }; \
+       else echo "the bundled python is missing" >&2; exit 1; fi \
+    && if [ -x /root/.red_env/bin/uv ]; then \
+         PATH="/root/.red_env/bin:/root/.red_env/python/bin:$PATH"; export PATH; \
+         uv --version; \
+         uv python find | grep -qxE "/root/.red_env/python/bin/python3?" \
+         || { echo "uv did not pick the bundled python: $(uv python find)" >&2; exit 1; }; \
+         uv venv /tmp/uv-verify > /dev/null || { echo "uv venv failed" >&2; exit 1; }; \
+         /tmp/uv-verify/bin/python -V \
+         || { echo "the uv environment is not usable" >&2; exit 1; }; \
+       else echo "uv is missing" >&2; exit 1; fi \
     && if [ -x /root/.red_env/bin/zsh ]; then \
          HOME=/root ZDOTDIR=/root/.red_env/configs/zsh /root/.red_env/bin/zsh -i -c '\
            [[ -f "${ZSH}/oh-my-zsh.sh" ]] || { print -u2 "oh-my-zsh is missing from ${ZSH}"; exit 1 }; \

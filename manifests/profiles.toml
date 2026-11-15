@@ -12,6 +12,8 @@ packages = [
   "fish",
   "font-jetbrains-maple-mono",
   "ruff",
+  "python",
+  "uv",
   "navi",
   "yazi",
   "dust",
@@ -33,7 +35,6 @@ packages = [
   "jq",
   "lazygit",
   "upx",
-  "uv",
   "yq",
 ]
 

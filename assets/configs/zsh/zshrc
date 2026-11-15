@@ -81,8 +81,8 @@ export EDITOR='vim'
 export VISUAL='vim'
 export PAGER='less'
 
-# 添加本地 bin 到 PATH
-export PATH="${RED_ENV_HOME}/bin:${RED_ENV_HOME}/vim/bin:${PATH}"
+# 添加本地 bin 到 PATH（python/bin 里是 bundle 自带的 CPython，uv 和 pip 都靠它离线工作）
+export PATH="${RED_ENV_HOME}/bin:${RED_ENV_HOME}/python/bin:${RED_ENV_HOME}/vim/bin:${PATH}"
 
 # -----------------------------------------------------------------------------
 # csource 函数（独立文件）

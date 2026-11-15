@@ -1,0 +1,23 @@
+id = "python"
+description = "standalone CPython 3.12 from astral-sh/python-build-standalone"
+profiles = ["core"]
+architectures = ["x86_64", "arm64"]
+
+[source]
+type = "github_release"
+repo = "astral-sh/python-build-standalone"
+
+[strategy]
+type = "archive_tree"
+
+# python-build-standalone publishes one release per build date with ~1000 assets,
+# so the exact CPython version and the arch have to be spelled out. The patch
+# version floats with the release; v2/v3/v4 micro-architecture builds are
+# excluded by the anchored "-<arch>-unknown-linux-gnu-" segment.
+[strategy.match]
+x86_64 = '^cpython-3\.12\.\d+\+\d+-x86_64-unknown-linux-gnu-install_only_stripped\.tar\.gz$'
+arm64 = '^cpython-3\.12\.\d+\+\d+-aarch64-unknown-linux-gnu-install_only_stripped\.tar\.gz$'
+
+[strategy.extract]
+strip_components = 1
+target_dir = "python"
