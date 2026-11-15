@@ -46,8 +46,9 @@ def download_package_asset(package: PackageSpec, arch: str, destination: Path, m
         return final_dest
 
     if package.source.type == "github_release":
-        # archive_tree strategy doesn't need asset URL matching - just find the right asset
-        if package.strategy.type == "archive_tree":
+        # An explicit [strategy.match] always wins: the name heuristic below only
+        # exists for archives that follow the "<package>-<arch>-linux" convention.
+        if package.strategy.type == "archive_tree" and not package.strategy.match:
             api_url = f"https://api.github.com/repos/{package.source.repo}/releases/latest"
             release_payload = _fetch_json(api_url)
             pkg_id = package.id.lower()

@@ -242,3 +242,47 @@ def test_download_github_archive_uses_explicit_ref_without_fallback(monkeypatch,
     github_release._download_github_archive("owner/repo", "refs/tags/v1.0.0", destination)
 
     assert attempts == ["https://github.com/owner/repo/archive/refs/tags/v1.0.0.tar.gz"]
+
+
+def test_download_package_asset_prefers_the_strategy_match_for_archive_tree(tmp_path: Path, monkeypatch):
+    package = PackageSpec(
+        id="python",
+        description="python",
+        profiles=["core"],
+        architectures=["x86_64", "arm64"],
+        source=SourceSpec(type="github_release", repo="astral-sh/python-build-standalone"),
+        strategy=StrategySpec(
+            type="archive_tree",
+            match={
+                "x86_64": r"^cpython-3\.12\.\d+\+\d+-x86_64-unknown-linux-gnu-install_only_stripped\.tar\.gz$",
+                "arm64": r"^cpython-3\.12\.\d+\+\d+-aarch64-unknown-linux-gnu-install_only_stripped\.tar\.gz$",
+            },
+            extract={"target_dir": "python", "strip_components": 1},
+        ),
+    )
+
+    names = [
+        "cpython-3.12.16+20261110-x86_64_v3-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "cpython-3.12.16+20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "cpython-3.13.9+20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    ]
+    monkeypatch.setattr(
+        "red_env.fetchers.github_release._fetch_json",
+        lambda _url: {
+            "assets": [
+                {"name": name, "browser_download_url": f"https://example.invalid/{name}"} for name in names
+            ]
+        },
+    )
+    downloaded: list[str] = []
+    monkeypatch.setattr(
+        "red_env.fetchers.github_release._download_to_path",
+        lambda url, destination: downloaded.append(url),
+    )
+
+    destination = tmp_path / "python-x86_64.tar.gz"
+    download_package_asset(package, "x86_64", destination)
+
+    assert downloaded == [
+        "https://example.invalid/cpython-3.12.16+20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+    ]

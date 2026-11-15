@@ -120,3 +120,86 @@ def test_apply_archive_tree_rejects_a_malformed_links_table(tmp_path: Path):
             bundle_root,
             "x86_64",
         )
+
+
+def _standalone_python_archive(archive_path: Path) -> None:
+    with tarfile.open(archive_path, "w:gz") as archive:
+        payload = b"#!/bin/sh\necho python\n"
+        info = tarfile.TarInfo("python/bin/python3.12")
+        info.size = len(payload)
+        info.mode = 0o755
+        archive.addfile(info, io.BytesIO(payload))
+        link = tarfile.TarInfo("python/bin/python3")
+        link.type = tarfile.SYMTYPE
+        link.linkname = "python3.12"
+        archive.addfile(link)
+
+
+def _python_package() -> PackageSpec:
+    return PackageSpec(
+        id="python",
+        description="python",
+        profiles=["core"],
+        architectures=["x86_64"],
+        source=SourceSpec(type="github_release", repo="astral-sh/python-build-standalone"),
+        strategy=StrategySpec(type="archive_tree", extract={"target_dir": "python", "strip_components": 1}),
+    )
+
+
+def test_apply_archive_tree_keeps_symlinked_entry_points(tmp_path: Path):
+    archive_path = tmp_path / "python.tar.gz"
+    bundle_root = tmp_path / "bundle"
+    bundle_root.mkdir()
+    _standalone_python_archive(archive_path)
+
+    outputs = apply_archive_tree(_python_package(), archive_path, bundle_root, "x86_64")
+
+    interpreter = bundle_root / "python" / "bin" / "python3.12"
+    link = bundle_root / "python" / "bin" / "python3"
+    assert interpreter.exists()
+    assert link.is_symlink()
+    assert link.readlink() == Path("python3.12")
+    assert link.exists()
+    assert outputs == sorted([interpreter, link])
+
+
+def test_apply_archive_tree_rejects_an_absolute_symlink(tmp_path: Path):
+    archive_path = tmp_path / "python.tar.gz"
+    bundle_root = tmp_path / "bundle"
+    bundle_root.mkdir()
+    with tarfile.open(archive_path, "w:gz") as archive:
+        link = tarfile.TarInfo("python/bin/python3")
+        link.type = tarfile.SYMTYPE
+        link.linkname = "/usr/bin/python3"
+        archive.addfile(link)
+
+    with pytest.raises(ValueError, match="absolute symlink"):
+        apply_archive_tree(_python_package(), archive_path, bundle_root, "x86_64")
+
+
+def test_apply_archive_tree_rejects_a_symlink_escaping_the_tree(tmp_path: Path):
+    archive_path = tmp_path / "python.tar.gz"
+    bundle_root = tmp_path / "bundle"
+    bundle_root.mkdir()
+    with tarfile.open(archive_path, "w:gz") as archive:
+        link = tarfile.TarInfo("python/bin/python3")
+        link.type = tarfile.SYMTYPE
+        link.linkname = "../../../etc/passwd"
+        archive.addfile(link)
+
+    with pytest.raises(ValueError, match="escapes the extracted tree"):
+        apply_archive_tree(_python_package(), archive_path, bundle_root, "x86_64")
+
+
+def test_apply_archive_tree_rejects_a_member_escaping_the_target(tmp_path: Path):
+    archive_path = tmp_path / "python.tar.gz"
+    bundle_root = tmp_path / "bundle"
+    bundle_root.mkdir()
+    with tarfile.open(archive_path, "w:gz") as archive:
+        payload = b"pwned"
+        info = tarfile.TarInfo("python/../../escape.txt")
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+
+    with pytest.raises(ValueError, match="member path escapes the target directory"):
+        apply_archive_tree(_python_package(), archive_path, bundle_root, "x86_64")
