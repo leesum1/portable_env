@@ -14,6 +14,7 @@ _STRATEGY_TYPES = {
 _SOURCE_BUILD_STRATEGIES = {"zig_build", "go_build"}
 _SOURCE_ARCHIVE_TYPES = {"github_release_source", "github_archive"}
 _PINNED_TOOLCHAIN_KEYS = {"zig_build": "rust_version", "go_build": "go_version"}
+_DIRECT_BINARY_DECOMPRESS = {"gzip"}
 
 
 def validate_manifest(manifest: ManifestSpec) -> None:
@@ -43,9 +44,24 @@ def validate_manifest(manifest: ManifestSpec) -> None:
             raise ValueError(f"unsupported source type: {package.source.type}")
         if package.strategy.type not in _STRATEGY_TYPES:
             raise ValueError(f"unsupported strategy type: {package.strategy.type}")
+        _validate_direct_binary(package)
         _validate_source_build(package)
 
     _ensure_no_profile_cycles(manifest)
+
+
+def _validate_direct_binary(package) -> None:
+    if package.strategy.type != "direct_binary":
+        return
+    decompress = package.strategy.extract.get("decompress")
+    if decompress is None:
+        return
+    if decompress not in _DIRECT_BINARY_DECOMPRESS:
+        supported = ", ".join(sorted(_DIRECT_BINARY_DECOMPRESS))
+        raise ValueError(
+            f"package {package.id}: unsupported direct_binary decompress {decompress!r} "
+            f"(supported: {supported})"
+        )
 
 
 def _validate_source_build(package) -> None:

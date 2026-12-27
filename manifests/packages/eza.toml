@@ -1,6 +1,6 @@
 id = "eza"
 description = "modern ls replacement"
-profiles = ["extended"]
+profiles = ["core"]
 architectures = ["x86_64", "arm64"]
 
 [source]

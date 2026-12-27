@@ -25,6 +25,18 @@ def select_asset_url(release_payload: dict, regex: str) -> str:
     raise ValueError(f"no asset matched regex: {regex}")
 
 
+def _release_url(repo: str, ref: str | None) -> str:
+    """API URL for the latest release, or for one pinned tag when ``ref`` is set.
+
+    Pinning a tag keeps a build from picking up an upstream release whose asset
+    set changed between runs (for example a release that only uploaded one
+    architecture).
+    """
+    if ref:
+        return f"https://api.github.com/repos/{repo}/releases/tags/{ref}"
+    return f"https://api.github.com/repos/{repo}/releases/latest"
+
+
 def download_package_asset(package: PackageSpec, arch: str, destination: Path, manifest_root: Path | None = None) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
 
@@ -49,7 +61,7 @@ def download_package_asset(package: PackageSpec, arch: str, destination: Path, m
         # An explicit [strategy.match] always wins: the name heuristic below only
         # exists for archives that follow the "<package>-<arch>-linux" convention.
         if package.strategy.type == "archive_tree" and not package.strategy.match:
-            api_url = f"https://api.github.com/repos/{package.source.repo}/releases/latest"
+            api_url = _release_url(package.source.repo, package.source.ref)
             release_payload = _fetch_json(api_url)
             pkg_id = package.id.lower()
             # Find the asset that starts with "pkgid-<arch>..." pattern
@@ -83,16 +95,18 @@ def download_package_asset(package: PackageSpec, arch: str, destination: Path, m
         except KeyError as exc:
             raise ValueError(f"unsupported architecture: {arch}") from exc
 
-        api_url = f"https://api.github.com/repos/{package.source.repo}/releases/latest"
+        api_url = _release_url(package.source.repo, package.source.ref)
         release_payload = _fetch_json(api_url)
         asset_url = select_asset_url(release_payload, asset_match)
         _download_to_path(asset_url, destination)
         return destination
 
     if package.source.type == "github_release_source":
-        api_url = f"https://api.github.com/repos/{package.source.repo}/releases/latest"
-        release_payload = _fetch_json(api_url)
-        tag_name = release_payload["tag_name"]
+        if package.source.ref:
+            tag_name = package.source.ref
+        else:
+            release_payload = _fetch_json(_release_url(package.source.repo, None))
+            tag_name = release_payload["tag_name"]
         _download_github_archive(package.source.repo, tag_name, destination)
         return destination
 

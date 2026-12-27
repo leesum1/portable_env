@@ -1,0 +1,25 @@
+id = "tmux"
+description = "terminal multiplexer (static musl build with libevent and ncurses linked in)"
+profiles = ["core"]
+architectures = ["x86_64", "arm64"]
+
+[source]
+type = "github_release"
+repo = "mjakob-gh/build-static-tmux"
+# v3.7b only uploaded the amd64 assets (its arm64 job was cancelled), so pin
+# the last release that carries both architectures.
+ref = "v3.6b"
+
+[strategy]
+type = "direct_binary"
+
+# The upstream publishes each architecture as a gzipped single file, so the
+# asset names have to be matched explicitly.
+[strategy.match]
+x86_64 = '^tmux\.linux-amd64\.stripped\.gz$'
+arm64 = '^tmux\.linux-arm64\.stripped\.gz$'
+
+[strategy.extract]
+decompress = "gzip"
+target_dir = "bin"
+target_name = "tmux"

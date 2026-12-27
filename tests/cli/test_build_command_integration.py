@@ -1,5 +1,6 @@
 import io
 import json
+import gzip
 import tarfile
 import zipfile
 from pathlib import Path
@@ -71,6 +72,10 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
                 info.mode = 0o644
                 archive.addfile(info, io.BytesIO(payload))
             return destination
+        if package.strategy.extract.get("decompress") == "gzip":
+            with gzip.open(destination, "wb") as handle:
+                handle.write(f"#!/bin/sh\necho {package.id}-{arch}\n".encode("utf-8"))
+            return destination
         with tarfile.open(destination, "w:gz") as archive:
             files = {package.id: f"#!/bin/sh\necho {package.id}-{arch}\n".encode("utf-8")}
             if package.id == "zsh":
@@ -117,6 +122,10 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
         assert "red_env_offline/bundle/bin/rg" in members
         assert "red_env_offline/bundle/bin/fd" in members
         assert "red_env_offline/bundle/bin/delta" in members
+        assert "red_env_offline/bundle/bin/tmux" in members
+        assert "red_env_offline/bundle/bin/eza" in members
+        assert "red_env_offline/bundle/bin/jq" in members
+        assert "red_env_offline/bundle/bin/yq" in members
         assert "red_env_offline/bundle/bin/yazi" in members
         assert "red_env_offline/bundle/bin/ya" not in members
         assert "red_env_offline/bundle/zsh-bin/zsh-5.8-linux.tar.gz" in members
@@ -148,10 +157,12 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
             "bat",
             "delta",
             "dust",
+            "eza",
             "fd",
             "fish",
             "font-jetbrains-maple-mono",
             "fzf",
+            "jq",
             "navi",
             "oh-my-zsh",
             "oh-my-zsh-z",
@@ -161,8 +172,10 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
             "python",
             "rg",
             "ruff",
+            "tmux",
             "uv",
             "yazi",
+            "yq",
             "zellij",
             "zoxide",
             "zsh",
@@ -172,15 +185,19 @@ def test_build_command_stages_tools_configs_installer_and_metadata(tmp_path: Pat
             "bin/bat",
             "bin/delta",
             "bin/dust",
+            "bin/eza",
             "bin/fd",
             "bin/fish",
             "bin/fzf",
+            "bin/jq",
             "bin/navi",
             "bin/ouch",
             "bin/rg",
             "bin/ruff",
+            "bin/tmux",
             "bin/uv",
             "bin/yazi",
+            "bin/yq",
             "bin/zellij",
             "bin/zoxide",
         ]

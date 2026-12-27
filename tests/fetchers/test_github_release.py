@@ -286,3 +286,66 @@ def test_download_package_asset_prefers_the_strategy_match_for_archive_tree(tmp_
     assert downloaded == [
         "https://example.invalid/cpython-3.12.16+20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
     ]
+
+
+def test_download_package_asset_pins_a_release_tag_when_ref_is_set(tmp_path: Path, monkeypatch):
+    package = PackageSpec(
+        id="tmux",
+        description="tmux",
+        profiles=["core"],
+        architectures=["x86_64"],
+        source=SourceSpec(type="github_release", repo="mjakob-gh/build-static-tmux", ref="v3.6b"),
+        strategy=StrategySpec(
+            type="direct_binary",
+            match={"x86_64": r"^tmux\.linux-amd64\.stripped\.gz$"},
+            extract={"decompress": "gzip", "target_dir": "bin", "target_name": "tmux"},
+        ),
+    )
+    urls: list[str] = []
+    monkeypatch.setattr(
+        "red_env.fetchers.github_release._fetch_json",
+        lambda url: urls.append(url)
+        or {
+            "assets": [
+                {
+                    "name": "tmux.linux-amd64.stripped.gz",
+                    "browser_download_url": "https://example.invalid/tmux.linux-amd64.stripped.gz",
+                }
+            ]
+        },
+    )
+    downloaded: list[str] = []
+    monkeypatch.setattr(
+        "red_env.fetchers.github_release._download_to_path",
+        lambda url, destination: downloaded.append(url),
+    )
+
+    download_package_asset(package, "x86_64", tmp_path / "tmux.bin")
+
+    assert urls == ["https://api.github.com/repos/mjakob-gh/build-static-tmux/releases/tags/v3.6b"]
+    assert downloaded == ["https://example.invalid/tmux.linux-amd64.stripped.gz"]
+
+
+def test_download_package_asset_honours_ref_for_source_archives(tmp_path: Path, monkeypatch):
+    package = PackageSpec(
+        id="tool",
+        description="tool",
+        profiles=["core"],
+        architectures=["x86_64"],
+        source=SourceSpec(type="github_release_source", repo="owner/tool", ref="v1.2.3"),
+        strategy=StrategySpec(type="zig_build", extract={"rust_version": "1.99.1"}),
+    )
+    archived: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "red_env.fetchers.github_release._download_github_archive",
+        lambda repo, ref, destination: archived.append((repo, ref)),
+    )
+
+    def fail_fetch(_url):
+        raise AssertionError("a pinned ref must not query the latest release")
+
+    monkeypatch.setattr("red_env.fetchers.github_release._fetch_json", fail_fetch)
+
+    download_package_asset(package, "x86_64", tmp_path / "tool.tar.gz")
+
+    assert archived == [("owner/tool", "v1.2.3")]

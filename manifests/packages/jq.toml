@@ -1,6 +1,6 @@
 id = "jq"
 description = "lightweight and flexible command-line JSON processor"
-profiles = ["extended"]
+profiles = ["core"]
 architectures = ["x86_64", "arm64"]
 
 [source]

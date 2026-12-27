@@ -14,11 +14,11 @@ python -m red_env verify --artifact dist/red_env_core_x86_64.tar.gz --arch x86_6
 
 ## Profile
 
-`core` 是大多数人需要的包：两个 shell（zsh、fish）、常用 CLI 工具（包含 `yazi` 文件管理器），以及一套完整的 zsh 体验 —— `oh-my-zsh` 加上 `assets/configs/zsh/zshrc` 里启用的 `z`、`zsh-autosuggestions`、`zsh-syntax-highlighting` 三个插件。如果手工打的包里没有 oh-my-zsh，启动文件会打印警告，而不是静默地把主题和插件都丢掉。
+`core` 是大多数人需要的包：两个 shell（zsh、fish）、常用 CLI 工具（包含 `yazi` 文件管理器、`tmux`、`eza`、`jq`、`yq`），以及一套完整的 zsh 体验 —— `oh-my-zsh` 加上 `assets/configs/zsh/zshrc` 里启用的 `z`、`zsh-autosuggestions`、`zsh-syntax-highlighting` 三个插件。如果手工打的包里没有 oh-my-zsh，启动文件会打印警告，而不是静默地把主题和插件都丢掉。
 
 `core` 里还带了一份 CPython（`astral-sh/python-build-standalone`，3.12）和 `uv`，所以 Python 相关的工作不需要系统 Python、也不需要联网：`assets/configs/zsh/zshrc` 把 `~/.red_env/python/bin` 排在系统解释器前面，`uv venv`、`uv pip` 会自动用上它。
 
-`extended` 在 `core` 之上追加可选项（eza、lazygit、glow、jq、yq 等）。
+`extended` 在 `core` 之上追加可选项（duf、fastfetch、forceterm、glow、lazygit、upx）。
 
 ### 用另一个名字暴露插件入口
 
@@ -56,6 +56,23 @@ uv tool run ruff check .         # `uv tool run` 就是 uvx 的等价写法
 
 注意 `uv` 下载包仍然需要包索引 —— 有解释器不等于 `uv pip install` 能离线装包。如果希望 uv 永远不要尝试下载别的解释器，设置 `UV_PYTHON_DOWNLOADS=never`。
 
+### 静态 tmux
+
+`core` 里的 `tmux` 来自 `mjakob-gh/build-static-tmux` 的静态构建（musl，libevent 和 ncurses 都链进去了），不依赖宿主机的共享库。release 固定在 tag 上：`v3.7b` 只发布了 amd64 资产，`v3.6b` 是最后一个同时带两个架构的版本：
+
+```toml
+[source]
+type = "github_release"
+repo = "mjakob-gh/build-static-tmux"
+ref = "v3.6b"
+
+[strategy.extract]
+decompress = "gzip"
+target_dir = "bin"
+target_name = "tmux"
+```
+
+`source.ref` 用于固定 release tag（不写就用 latest），`direct_binary` 在 `decompress = "gzip"` 时会把 gz 压缩的单文件资产解压后放进 `bin/`。
 
 ## GitHub 访问
 

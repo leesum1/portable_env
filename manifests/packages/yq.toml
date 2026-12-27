@@ -1,6 +1,6 @@
 id = "yq"
 description = "lightweight and portable command-line YAML processor"
-profiles = ["extended"]
+profiles = ["core"]
 architectures = ["x86_64", "arm64"]
 
 [source]

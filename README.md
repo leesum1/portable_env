@@ -14,11 +14,11 @@ python -m red_env verify --artifact dist/red_env_core_x86_64.tar.gz --arch x86_6
 
 ## Profiles
 
-`core` is the bundle most users want: the shells (zsh and fish), the everyday CLI tools (including the `yazi` file manager), and a complete zsh experience — `oh-my-zsh` plus the `z`, `zsh-autosuggestions` and `zsh-syntax-highlighting` plugins that `assets/configs/zsh/zshrc` enables. When a hand-built bundle lacks oh-my-zsh, the startup file prints a warning instead of silently dropping the theme and plugins.
+`core` is the bundle most users want: the shells (zsh and fish), the everyday CLI tools (including the `yazi` file manager, `tmux`, `eza`, `jq` and `yq`), and a complete zsh experience — `oh-my-zsh` plus the `z`, `zsh-autosuggestions` and `zsh-syntax-highlighting` plugins that `assets/configs/zsh/zshrc` enables. When a hand-built bundle lacks oh-my-zsh, the startup file prints a warning instead of silently dropping the theme and plugins.
 
 `core` also ships a CPython interpreter (`astral-sh/python-build-standalone`, 3.12) and `uv`, so Python work needs no system Python and no network: `assets/configs/zsh/zshrc` puts `~/.red_env/python/bin` on `PATH` ahead of the system interpreter, and `uv venv` / `uv pip` pick it up automatically.
 
-`extended` adds the optional extras (eza, lazygit, glow, jq, yq, …) on top of `core`.
+`extended` adds the optional extras (duf, fastfetch, forceterm, glow, lazygit, upx) on top of `core`.
 
 ### Exposing a plugin under a different name
 
@@ -55,6 +55,24 @@ uv tool run ruff check .         # `uv tool run` is the equivalent of `uvx`
 ```
 
 `uv` still needs a package index for downloads — the interpreter alone does not make `uv pip install` work offline. Set `UV_PYTHON_DOWNLOADS=never` to stop uv from trying to fetch a different interpreter when the bundled one does not satisfy a version requirement.
+
+### Static tmux
+
+`core` ships a statically linked `tmux` from `mjakob-gh/build-static-tmux` (musl, with libevent and ncurses linked in), so it runs without the host's shared libraries. The release is pinned to a tag because `v3.7b` only published amd64 assets — `v3.6b` is the last release that carries both architectures:
+
+```toml
+[source]
+type = "github_release"
+repo = "mjakob-gh/build-static-tmux"
+ref = "v3.6b"
+
+[strategy.extract]
+decompress = "gzip"
+target_dir = "bin"
+target_name = "tmux"
+```
+
+`source.ref` pins a release tag (without it the latest release is used), and `direct_binary` inflates a gzipped single-file asset when `decompress = "gzip"` is set.
 
 ## GitHub Access
 

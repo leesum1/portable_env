@@ -109,6 +109,28 @@ def test_validate_manifest_accepts_github_archive_source_and_archive_tree_strate
     validate_manifest(manifest)
 
 
+def test_validate_manifest_rejects_unknown_direct_binary_decompress() -> None:
+    manifest = _make_manifest(
+        profiles={"core": ProfileSpec(name="core", packages=["tool"], extends=[])},
+        packages={
+            "tool": PackageSpec(
+                id="tool",
+                description="tool",
+                profiles=["core"],
+                architectures=["x86_64"],
+                source=SourceSpec(type="github_release", repo="owner/tool"),
+                strategy=StrategySpec(
+                    type="direct_binary",
+                    extract={"decompress": "xz", "target_dir": "bin"},
+                ),
+            )
+        },
+    )
+
+    with pytest.raises(ValueError, match="unsupported direct_binary decompress"):
+        validate_manifest(manifest)
+
+
 def test_validate_manifest_accepts_local_file_source() -> None:
     manifest = _make_manifest(
         profiles={"core": ProfileSpec(name="core", packages=["tool"], extends=[])},

@@ -5,10 +5,14 @@ packages = [
   "rg",
   "fd",
   "delta",
+  "eza",
+  "jq",
+  "yq",
   "zsh",
   "zsh-bin-install-script",
   "zellij",
   "zoxide",
+  "tmux",
   "fish",
   "font-jetbrains-maple-mono",
   "ruff",
@@ -28,14 +32,11 @@ packages = [
 extends = ["core"]
 packages = [
   "duf",
-  "eza",
   "fastfetch",
   "forceterm",
   "glow",
-  "jq",
   "lazygit",
   "upx",
-  "yq",
 ]
 
 [profiles.experimental]
