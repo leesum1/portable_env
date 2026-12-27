@@ -50,17 +50,18 @@ def test_zshrc_uses_utf8_locale_with_fallback_for_minimal_containers():
 def test_zshrc_uses_the_minimal_theme():
     zshrc = Path("assets/configs/zsh/zshrc").read_text(encoding="utf-8")
 
-    # minimal 是 oh-my-zsh 自带主题，不需要额外字体，提示符只保留目录和 git 状态
+    # minimal 是 oh-my-zsh 自带主题，不需要额外字体；实际提示符由 PROMPT 覆盖
     assert 'ZSH_THEME="minimal"' in zshrc
     assert 'ZSH_THEME="robbyrussell"' not in zshrc
 
 
-def test_zshrc_prompt_shows_the_absolute_path():
+def test_zshrc_prompt_is_a_copyable_scp_target():
     zshrc = Path("assets/configs/zsh/zshrc").read_text(encoding="utf-8")
 
-    # minimal 主题默认用 %2~ 只显示末尾目录，repo 覆盖成 %/ 以显示完整路径
-    assert "PROMPT='%/ $(vcs_status)» '" in zshrc
-    assert "PROMPT='%/ » '" in zshrc
+    # 第一行必须是 user@host:/绝对路径，整行复制就能当 scp 的目标；
+    # 第二行才是输入行。git 状态不显示。
+    assert "PROMPT=$'%n@%m:%/\\n» '" in zshrc
+    assert "$(vcs_status)" not in zshrc
     assert "PROMPT='%2~" not in zshrc
 
 

@@ -72,8 +72,9 @@ assert not non_executable, f'non-executable installed files: {non_executable}'" 
            (( $+functions[_zsh_highlight] )) || { print -u2 "zsh-syntax-highlighting did not load"; exit 1 }; \
            [[ "${ZSH_THEME}" == "minimal" ]] || { print -u2 "expected the minimal theme, got ${ZSH_THEME}"; exit 1 }; \
            [[ -f "${ZSH}/themes/minimal.zsh-theme" ]] || { print -u2 "the minimal theme file is missing"; exit 1 }; \
-           [[ "${PROMPT}" == *"»"* ]] || { print -u2 "the minimal prompt was not applied: ${PROMPT}"; exit 1 }; \
-           [[ "${PROMPT}" == *"%/"* ]] || { print -u2 "the prompt does not show the absolute path: ${PROMPT}"; exit 1 }; \
+           [[ "${PROMPT}" == *"%n@%m:%/"* ]] || { print -u2 "the prompt is not the scp-style user@host:path: ${PROMPT}"; exit 1 }; \
+           [[ "${PROMPT}" == *"»"* ]] || { print -u2 "the prompt lost its input line: ${PROMPT}"; exit 1 }; \
+           [[ "${PROMPT}" != *"vcs_status"* ]] || { print -u2 "the prompt still shows git status: ${PROMPT}"; exit 1 }; \
            (( $+functions[y] )) || { print -u2 "the y yazi wrapper is not defined"; exit 1 }'; \
        fi
 
